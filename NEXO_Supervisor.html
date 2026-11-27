@@ -2242,8 +2242,8 @@ function patronTitulo(c){
 }
 function patronTexto(c){
   const lugar = `alrededor de ${esc(c.calle)}${c.loc ? ' (' + esc(c.loc) + ')' : ''}, ${cuadras(Math.round(c.radio))} cuadras a la redonda`;
-  if (c.tipo === 'dia') return `${c.items.length} hechos en ${c.sem} semanas distintas, ${lugar}. Por azar se esperaba ${c.esp < 1 ? 'menos de 1' : c.esp.toFixed(1)}.`;
-  if (c.tipo === 'hora') return `${c.items.length} hechos en ${new Set(c.items.map(q => q.f)).size} días distintos, ${lugar}. Por azar se esperaba ${c.esp < 1 ? 'menos de 1' : c.esp.toFixed(1)}.`;
+  if (c.tipo === 'dia') return `${c.items.length} hechos en ${c.sem} semanas distintas, ${lugar}. Lo habitual para esa zona y modalidad era ${c.esp < 1 ? 'menos de 1' : c.esp.toFixed(1)}.`;
+  if (c.tipo === 'hora') return `${c.items.length} hechos en ${new Set(c.items.map(q => q.f)).size} días distintos, ${lugar}. Lo habitual para esa zona y modalidad era ${c.esp < 1 ? 'menos de 1' : c.esp.toFixed(1)}.`;
   const fr = {}; c.items.forEach(q => { const k = FRANJAS[Math.floor(q.m / 240)]; fr[k] = (fr[k] || 0) + 1; }); const f0 = Object.entries(fr).sort((a, b) => b[1] - a[1])[0];
   return `${c.items.length} de ${c.zonaN} hechos de esa modalidad ${lugar} (${Math.round(c.sz * 100)}%, contra ${Math.round(c.sg * 100)}% en todos tus partidos).${f0 && f0[1] >= 0.5 * c.items.length ? ` Mayormente entre las ${f0[0].replace(' hs', '')} hs.` : ''}`;
 }
@@ -2501,7 +2501,7 @@ function sugOrigen(r){
 const SIN_DOM = /^(no (especifica|aporta|sabe|recuerda|posee|tiene|consta|surge)|sin (dato|domicilio|especificar)|s\/?d|desconoce|desconocido|ignorado|nn|-+)\b/;
 let GEO_ORIG = null, geoOrigCorriendo = false, LOCS_ORIG = null;
 const ALIAS_LOC = { 'san f solano':'San Francisco Solano', 'sn f solano':'San Francisco Solano', 'fco solano':'San Francisco Solano', 'francisco solano':'San Francisco Solano', 'solano':'San Francisco Solano',
-  'sn justo':'San Justo', 'capital federal':'CABA', 'capital':'CABA', 'caba':'CABA', 'ciudad autonoma de buenos aires':'CABA', 'cdad autonoma':'CABA', 'laferrere':'Gregorio de Laferrere', 'g de laferrere':'Gregorio de Laferrere',
+  'sn justo':'San Justo', 'capital federal':'CABA', 'capital':'CABA', 'caba':'CABA', 'ciudad autonoma de buenos aires':'CABA', 'cdad autonoma':'CABA', 'laferrere':'Gregorio de Laferrere', 'g de laferrere':'Gregorio de Laferrere', 'gregorio d laferrere':'Gregorio de Laferrere', 'gregorio de laferrere':'Gregorio de Laferrere', 'g d laferrere':'Gregorio de Laferrere',
   'catan':'González Catán', 'gonzalez catan':'González Catán', 'v celina':'Villa Celina', 'lomas':'Lomas de Zamora', 'tres de febrero':'Tres de Febrero', '3 de febrero':'Tres de Febrero' };
 const capW = s => String(s).trim().toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/ (De|Del|La|Las|Los|Y) /g, w => w.toLowerCase());
 const aliasOrig = () => lsGet(MODO + '_rd_origAlias', {});
@@ -2703,12 +2703,12 @@ function mapaParteSVG(anal, marc){
     ${marc.filter(m => dentro(m.ll) && /^Ventana/.test(m.t)).map(m => `<text x="${X(m.ll[1]).toFixed(1)}" y="${(Y(m.ll[0]) + 4).toFixed(1)}" font-size="11" font-weight="700" text-anchor="middle" fill="#1D4A73" font-family="Arial">${m.t.match(/Ventana (\d+)/)[1]}</text>`).join('')}</svg>`;
 }
 // mapa del informe con calles de fondo (teselas de OpenStreetMap / CARTO) y los puntos encima; si no hay internet quedan los puntos y los nombres
-function mapaTeselas(anal, marc, titulo, cab){
+function mapaTeselas(anal, marc, titulo, cab, hmax){
   const pts0 = anal.map(r => { const ll = latlon(r); return ll ? { ll: [+ll[0], +ll[1]], loc: r.localidad } : null; }).filter(Boolean); if (!pts0.length) return '';
   const la = pts0.map(p => p.ll[0]).sort((a, b) => a - b), lo = pts0.map(p => p.ll[1]).sort((a, b) => a - b), q = (a, p) => a[Math.floor(p * (a.length - 1))];
   let la0 = q(la, .03), la1 = q(la, .97), lo0 = q(lo, .03), lo1 = q(lo, .97);
   const mx = (o, z) => (o + 180) / 360 * 256 * 2 ** z, my = (a, z) => { const s = Math.sin(a * Math.PI / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256 * 2 ** z; };
-  const WMAX = 700, HMAX = 960; let z = 15; while (z > 9 && (mx(lo1, z) - mx(lo0, z) > WMAX - 40 || my(la0, z) - my(la1, z) > HMAX - 40)) z--;
+  const WMAX = 700, HMAX = hmax || 960; let z = 15; while (z > 9 && (mx(lo1, z) - mx(lo0, z) > WMAX - 40 || my(la0, z) - my(la1, z) > HMAX - 40)) z--;
   const pad = 20, x0 = mx(lo0, z) - pad, y0 = my(la1, z) - pad, W = Math.round(mx(lo1, z) - mx(lo0, z) + 2 * pad), H = Math.round(my(la0, z) - my(la1, z) + 2 * pad);
   const X = o => mx(o, z) - x0, Y = a => my(a, z) - y0, dentro = ll => X(ll[1]) >= -10 && X(ll[1]) <= W + 10 && Y(ll[0]) >= -10 && Y(ll[0]) <= H + 10;
   const tiles = []; for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + W) / 256); tx++) for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + H) / 256); ty++)
@@ -2732,9 +2732,9 @@ function mapasInforme(anal, marc){
   return zonas.map((z, i) => mapaTeselas(z.rs, marc, z.n, i ? '' : cab)).join('');
 }
 // para imprimir sin "about:blank" ni la fecha del navegador: margen de página 0 y un margen propio que se repite en cada hoja
-const envolverImpresion = cuerpo => `<table class="pg"><thead><tr><td><div class="pgm"></div></td></tr></thead><tbody><tr><td>${cuerpo}</td></tr></tbody><tfoot><tr><td><div class="pgm"></div></td></tr></tfoot></table>`;
+const envolverImpresion = (cuerpo, pie) => `<table class="pg"><thead><tr><td><div class="pgm"></div></td></tr></thead><tbody><tr><td>${cuerpo}</td></tr></tbody><tfoot><tr><td><div class="pgm pgpie">${pie ? esc(pie) : ''}</div></td></tr></tfoot></table>`;
 const CSS_PG = `table.pg{width:100%;border-collapse:collapse}table.pg>thead>tr>td,table.pg>tbody>tr>td,table.pg>tfoot>tr>td{padding:0;border:0}.pgm{height:0}
-@media print{@page{size:A4;margin:0}.pgm{height:11mm}table.pg>tbody>tr>td{padding:0 12mm}}`;
+.pgpie{font-size:8.5px;color:#7A848C;text-align:center;letter-spacing:.04em}@media print{@page{size:A4;margin:0}.pgm{height:11mm}.pgpie{padding-top:3mm}table.pg>tbody>tr>td{padding:0 12mm}}`;
 
 window.pSet = (k, a, b) => { const x = document.getElementById('p' + k + '0'), y = document.getElementById('p' + k + '1'); if (x) x.value = a; if (y) y.value = b; if (k === 'B') { const s = document.getElementById('pB'); if (s) s.value = 'x'; } };
 // período anterior equivalente: la misma cantidad de semanas justo antes
@@ -2745,10 +2745,26 @@ function nombrePeriodo(SEM, p){
   if (a[0] === b[0] && a[1] === b[1] && a[2] === 1 && b[2] === ult) return { tipo: 'mes', largo: `Mes de ${MESES_N[a[1] - 1]} de ${a[0]}`, corto: capW(MESES_N[a[1] - 1]), unidad: 'El mes' };
   return { tipo: 'periodo', largo: `Del ${fLargo(p[0], p[1])}`, corto: fCorto(p[0], p[1]), unidad: 'El período' };
 }
+const MAPA_INTERACTIVO = `(function(){var M=__M__,m,objs=[],capas={},NOM={v:'Presencia',z:'Venta de droga',vv:'Venta con violencia',e:'Se encendió',p:'Patrones'};
+window.irA=function(){};window.verTodo=function(){};
+function marcar(i,sc){document.querySelectorAll('.sel').forEach(function(e){e.classList.remove('sel')});var el=document.querySelectorAll('[data-m="'+i+'"]');el.forEach(function(e){e.classList.add('sel')});if(sc&&el[0])el[0].scrollIntoView({behavior:'smooth',block:'center'})}
+window.aLista=function(i){marcar(i,true)};
+if(!window.L){var d=document.getElementById('mapa');if(d)d.outerHTML='<p class="hint">El mapa necesita internet.</p>';return}
+try{m=L.map('mapa',{tap:true});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(m);
+M.forEach(function(x,i){var g=capas[x.k]||(capas[x.k]=L.layerGroup().addTo(m));var c=L.circle(x.ll,{radius:x.r,color:x.c,weight:2,fillOpacity:.25});var o=c;
+if(x.k==='v'){var mk=L.marker(x.ll,{icon:L.divIcon({className:'',html:'<div class="vnum">'+x.n+'</div>',iconSize:[26,26],iconAnchor:[13,13]})});g.addLayer(c);o=mk}
+var pop='<div class="pop">'+x.t.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'<br><a onclick="aLista('+i+')">Ver la tarjeta ↓</a></div>';o.bindPopup(pop);c.bindPopup(pop);
+o.on('click',function(){marcar(i,false)});c.on('click',function(){marcar(i,false)});g.addLayer(o);objs[i]=o});
+var b=M.map(function(x){return x.ll});window.verTodo=function(){if(b.length)m.fitBounds(b,{padding:[20,20],maxZoom:15});else m.setView([-34.7,-58.5],11)};verTodo();
+window.irA=function(i){var x=M[i];if(!x)return;if(!m.hasLayer(capas[x.k])){capas[x.k].addTo(m);var bt=document.querySelector('[data-k="'+x.k+'"]');if(bt)bt.classList.remove('off')}
+document.getElementById('mapa').scrollIntoView({behavior:'smooth',block:'center'});m.setView(x.ll,16);setTimeout(function(){objs[i].openPopup()},400);marcar(i,false)};
+var ch=document.getElementById('chips');Object.keys(capas).forEach(function(k){var bt=document.createElement('button');bt.type='button';bt.textContent=NOM[k]||k;bt.setAttribute('data-k',k);bt.onclick=function(){if(m.hasLayer(capas[k])){m.removeLayer(capas[k]);bt.classList.add('off')}else{capas[k].addTo(m);bt.classList.remove('off')}};ch.appendChild(bt)});
+}catch(e){var d2=document.getElementById('mapa');if(d2)d2.outerHTML='<p class="hint">El mapa necesita internet.</p>'}})();`;
 function generarParte(tipo, opt){
-  const fp = $('#aPar')?.value || '', fc = $('#aCom')?.value || '', pend = ($('#aPend')?.value ?? '1') === '1';
+  const fp = $('#aPar')?.value || '', fc = $('#aCom')?.value || '';
   const SEM = semanasCargadas(); if (!SEM.length) return toast('Cargá primero el crudo de la semana.');
   if (!opt || !opt.a) opt = { a: SEM.at(-1), b: SEM.length > 1 ? SEM.at(-2) : null };
+  const pend = !!opt.pend, corto = !!opt.corto;
   const S = opt.a, P = opt.b && opt.b[0] ? opt.b : null, nA = nombrePeriodo(SEM, S), nB = P ? nombrePeriodo(SEM, P) : null;
   const si = SEM.filter(w => w[1] <= S[1]).length - 1;
   const filt = r => (!fp || normP(r.partido) === fp) && (!fc || val(r,'comisaria') === fc);
@@ -2756,11 +2772,17 @@ function generarParte(tipo, opt){
   if (!base.length) return toast('No hay hechos para el informe con estos filtros.');
   const anal = base.filter(r => prevenible(r) && enS(r)), antes = P ? base.filter(r => prevenible(r) && enP(r)) : [];
   const dS = diasEntre(S[1], S[0]) + 1, dP = P ? diasEntre(P[1], P[0]) + 1 : 0;
-  const cambio = (u, a) => !P || !a ? '' : (() => { const v = Math.round(((u / dS) / (a / dP) - 1) * 100); return `${v > 0 ? '+' : ''}${v}%`; })();
+  const cambio = (u, a) => !P || !a || sinCmp ? '' : (() => { const v = Math.round(((u / dS) / (a / dP) - 1) * 100); return `${v > 0 ? '+' : ''}${v}%`; })();
   const colorC = (u, a) => { const c = cambio(u, a); return !c ? '' : c.startsWith('+') && c !== '+0%' ? '#B5172E' : c.startsWith('-') ? '#2C7A4B' : '#5B6670'; };
   // cuánto de la semana ya revisaron las operadoras
   const todosS = mios().filter(r => enS(r) && filt(r) && (r.f.estado || 'Pendiente') !== 'Descartar' && val(r,'delito') && catR(r) === 'analizar'), revis = todosS.filter(r => r.f.estado === 'Completo').length;
   const pctRev = todosS.length ? Math.round(100 * revis / todosS.length) : 0;
+  const todosP = P ? mios().filter(r => enP(r) && filt(r) && (r.f.estado || 'Pendiente') !== 'Descartar' && val(r,'delito') && catR(r) === 'analizar') : [], pctRevP = todosP.length ? Math.round(100 * todosP.filter(r => r.f.estado === 'Completo').length / todosP.length) : 100;
+  const incompleto = pctRev < 90 || (P && pctRevP < 90), sinCmp = !pend && incompleto;
+  const pendS = !pend ? baseAnalisis({ pend: true }).filter(r => filt(r) && enS(r) && prevenible(r) && r.f.estado !== 'Completo') : [];
+  const fCorte = (() => { let m = ''; for (const r of mios()) if (r.fcarga && r.fcarga <= S[1] && r.fcarga > m) m = r.fcarga; return m; })();
+  const idInf = 'NX-' + S[1].replace(/-/g, '').slice(2) + '-' + new Date().toISOString().slice(11, 16).replace(':', '');
+  const cobTxt = pctRev >= 90 && (!P || pctRevP >= 90) ? 'completa' : 'parcial';
   const dels = ['ROBO','HURTO'].concat(catDe('MOTOS','') === 'analizar' ? ['AUTOMOTOR'] : []);
   const cnt = (L, f) => L.filter(f).length;
   const filaC = (nombre, f, neg) => { const u = cnt(anal, f), a = cnt(antes, f); return `<tr${neg ? ' style="font-weight:700"' : ''}><td>${esc(nombre)}</td>${P ? `<td>${a}</td>` : ''}<td>${u}</td>${P ? `<td style="color:${colorC(u, a)};font-weight:700">${cambio(u, a) || '—'}</td>` : ''}</tr>`; };
@@ -2772,52 +2794,58 @@ function generarParte(tipo, opt){
   const reinc = (LAST_C.reinc || []).slice(0, 5), pats = (LAST_P || []).slice(0, 5), series = (LAST_A?.series || []).filter(s => SERIES_EST[s.key] === 'Confirmada').slice(0, 5);
   const LS = catDe('LESIONES','') === 'aparte' ? lesionesDe(fp, fc) : [], escal = LS.length ? analisisLesiones(LS).domicilios.filter(z => z.escalada).slice(0, 5) : [];
   const O = origenAprehendidos(hasta), ACC = resultadoAcciones(hasta).filter(x => x.cambio != null);
-  const marc = [];
-  (V?.lista || []).forEach(v => marc.push({ ll: v.ll, c: '#1D4A73', t: `Ventana ${v.i + 1}: ${v.g}, ${FR_TXT[v.fr]}`, r: 250 }));
-  zonas.forEach(z => marc.push({ ll: z.ll, c: '#B5172E', t: `Zona de venta (${z.n} denuncias)`, r: 300 }));
-  viol.forEach(g => marc.push({ ll: g.ll, c: '#7B1E2B', t: `Venta con violencia: ${nomLoc(g.miembros[0].r.localidad)}`, r: 150 }));
-  (M?.enc || []).slice(0, 5).forEach(z => marc.push({ ll: z.ll, c: '#E07A1F', t: `Zona que se encendió: ${capW(z.calle)}`, r: 300 }));
-  const tarjeta = (titulo, cuerpo, color) => `<div class="card" style="border-left-color:${color}"><b>${titulo}</b><div>${cuerpo}</div></div>`;
+  const marc = [], pon = o => (marc.push(o), marc.length - 1);
+  const iV = (V?.lista || []).map(v => pon({ ll: v.ll, c: '#1D4A73', t: `Ventana ${v.i + 1}: ${v.g}, ${FR_TXT[v.fr]} · ${capW(v.calle)}, ${nomLoc(v.loc)}`, r: 250, k: 'v', n: v.i + 1 }));
+  const iZ = zonas.map(z => pon({ ll: z.ll, c: '#B5172E', t: `Zona de venta (${z.n} denuncias) · ${[...new Set(z.m.map(x => nomLoc(x.r.localidad)))].join(', ')}`, r: 300, k: 'z' }));
+  const iVi = viol.map(g => pon({ ll: g.ll, c: '#7B1E2B', t: `Venta con violencia: ${nomLoc(g.miembros[0].r.localidad)}`, r: 150, k: 'vv' }));
+  const iE = (M?.enc || []).slice(0, 5).map(z => pon({ ll: z.ll, c: '#E07A1F', t: `Zona que se encendió: ${capW(z.calle)}`, r: 300, k: 'e' }));
+  const iP = pats.map(c => c.ll ? pon({ ll: c.ll, c: '#5B3E96', t: patronTitulo(c), r: c.radio || 300, k: 'p' }) : null);
+  const inter = tipo !== 'pdf';
+  const tarjeta = (titulo, cuerpo, color, mi) => inter && mi != null ? `<div class="card cl" data-m="${mi}" style="border-left-color:${color}" onclick="irA(${mi})"><b>${titulo}</b><div>${cuerpo}</div><span class="ver">Ver en el mapa ›</span></div>` : `<div class="card" style="border-left-color:${color}"><b>${titulo}</b><div>${cuerpo}</div></div>`;
   const com = c => esc(String(c || '').replace(/^CRIA\.\s*/,'').replace(/\s*\(.*\)$/, ''));
   const zonaTxt = fc ? com(fc) : fp ? nomLoc(fp) : (OP?.partidos || []).map(nomLoc).join(' · ');
   const nSem = SEM.length, kind = nA.tipo === 'semana' ? 'Informe semanal' : nA.tipo === 'mes' ? 'Informe mensual' : 'Informe del período', titulo = `${kind} · ${nA.largo}`;
-  const cuerpo = `<header><h1>NEXO · ${kind}</h1><p><b>${nA.largo}</b>${P ? ` · comparado con: ${nB.largo.replace(/^./, c => c.toLowerCase())}` : ''}<br>${esc(zonaTxt)} · generado el ${new Date().toLocaleDateString('es-AR')}</p></header><main>
-<div class="hint" style="margin:0 0 8px">Semana por fecha de denuncia. Revisado por las operadoras: <b>${pctRev}%</b>${pend && pctRev < 100 ? ' (el resto, con lo que sugiere NEXO)' : ''}.</div>
+  const cuerpo = `<div class="clasif">USO INTERNO · NO REENVIAR · Informe ${idInf}</div><header><h1>NEXO · ${kind}${corto ? ' · resumen para el mando' : ''}</h1><p><b>${nA.largo}</b>${P ? ` · comparado con: ${nB.largo.replace(/^./, c => c.toLowerCase())}` : ''}<br>${esc(zonaTxt)}<br>Datos al ${fmtF(fCorte || S[1])} (fecha de corte) · cobertura ${cobTxt} (${pctRev}% revisado) · generado el ${new Date().toLocaleDateString('es-AR')} por ${esc(OP?.nombre || '')}</p></header><main>
+<div class="hint" style="margin:0 0 8px">Por fecha de denuncia. Revisado por las operadoras: <b>${pctRev}%</b>${P ? ` (${esc(nB.corto)}: ${pctRevP}%)` : ''}${pend && pctRev < 100 ? '; el resto, con lo que sugiere NEXO' : ''}.</div>
+${pendS.length ? `<div class="hint" style="margin:0 0 8px"><b>Señal preliminar:</b> además hay ${plural(pendS.length, 'hecho', 'hechos')} de este período sin revisar (${dels.map(d => `${pendS.filter(r => val(r,'delito') === d).length} ${nomDel(d).toLowerCase()}`).join(', ')}, según lo que sugiere NEXO). No están en los números.</div>` : ''}
+${incompleto ? `<div class="aviso"><b>Datos provisorios.</b> ${sinCmp ? `Las operadoras todavía no terminaron de cargar${P && pctRevP < 90 && pctRev >= 90 ? ' el período de comparación' : ''}: los números son parciales y la comparación no se muestra para no dar una baja que no existe.` : 'Parte de los hechos todavía tiene los datos que sugiere NEXO, sin revisar: los números pueden cambiar.'} Conviene generar el informe cuando la carga esté completa.</div>` : ''}
 <h2>${nA.unidad} en números</h2><div class="nums">
-<div class="num"><b>${anal.length}</b><span>${dels.length > 2 ? 'robos, hurtos y motos' : 'robos y hurtos'}${P ? `<br><span style="color:${colorC(anal.length, antes.length)}">${cambio(anal.length, antes.length)} vs. ${esc(nB?.corto || '')}</span>` : ''}</span></div>
+<div class="num"><b>${anal.length}</b><span>${dels.length > 2 ? 'robos, hurtos y motos' : 'robos y hurtos'}${P && !sinCmp ? `<br><span style="color:${colorC(anal.length, antes.length)}">${cambio(anal.length, antes.length)} vs. ${esc(nB?.corto || '')}</span>` : ''}</span></div>
 ${dels.map(d => { const u = cnt(anal, r => val(r,'delito') === d), a = cnt(antes, r => val(r,'delito') === d); return `<div class="num"><b>${u}</b><span>${nomDel(d).toLowerCase()}${P ? `<br><span style="color:${colorC(u, a)}">${cambio(u, a) || '—'}</span>` : ''}</span></div>`; }).join('')}
 <div class="num"><b>${cnt(anal, conAprh)}</b><span>con aprehendidos</span></div></div>
 ${P ? `<h2>Comparación: ${esc(nB.corto)} contra ${esc(nA.corto)}</h2><table class="cmp"><tr><th></th><th>${fCorto(P[0], P[1])}</th><th>${fCorto(S[0], S[1])}</th><th>Cambio</th></tr>
   ${dels.map(d => filaC(nomDel(d), r => val(r,'delito') === d)).join('')}${filaC('Total', () => true, true)}
-  ${partidosS.length > 1 ? `<tr><td colspan="4" class="sep">Por partido</td></tr>${partidosS.map(p => filaC(nomLoc(p), r => normP(r.partido) === p)).join('')}` : ''}
-  <tr><td colspan="4" class="sep">Modalidades más frecuentes</td></tr>${modsTop.map(([k]) => filaC(k, r => modK(r) === k)).join('')}</table>
-  <p class="hint">El cambio se calcula por día${dS !== dP ? ` (${esc(nA.corto)} tiene ${dS} días y ${esc(nB.corto)} ${dP})` : ''}. En rojo sube, en verde baja.</p>` : `<p class="hint">${SEM.length > 1 ? 'Sin comparación.' : 'Es la primera semana cargada: la comparación aparece desde la próxima.'}</p>`}
-${V && V.lista.length ? `<h2>Dónde y cuándo poner presencia</h2><div class="big">${si + 1 < 3 ? `Estas son las <b>${V.lista.length} zonas y horarios</b> con más robos, hurtos y motos. Con ${plural(si + 1, 'semana', 'semanas')} de datos son orientativas: se confirman cuando se repiten semana a semana.` : `Estas <b>${V.lista.length} zonas y horarios</b> concentran el <b>${Math.round(100 * V.cubiertos / V.total)}%</b> de los robos, hurtos y motos con hora.`}</div>
-${V.lista.map(v => tarjeta(`${v.i + 1}. ${esc(v.g)} · ${FR_TXT[v.fr]}`, `${esc(capW(v.calle))}, ${esc(nomLoc(v.loc))} · ${plural(v.items.length, 'hecho', 'hechos')} (${esc(v.mods)})<br><span class="hint">${com(v.com)}</span>`, '#1D4A73')).join('')}` : ''}
-${tipo === 'pdf' ? mapasInforme(anal, marc) : '<h2>Mapa</h2><div id="mapa"></div>'}<p class="hint">Números en azul: dónde poner presencia · rojo: zonas de venta de droga · bordó: venta con violencia · naranja: zonas que se encendieron.${tipo === 'pdf' ? ' Puntos grises: robos, hurtos y motos de la semana.' : ' Requiere internet.'}</p>
-<h2>Alertas</h2>
-${zonas.length ? tarjeta(`Zonas de venta de droga (4 o más denuncias de venta juntas): ${zonas.length}`, zonas.slice(0, 5).map(z => esc([...new Set(z.m.map(x => nomLoc(x.r.localidad)))].join(', ')) + ` (${z.n} denuncias)`).join('<br>'), '#B5172E') : ''}
-${viol.map(g => tarjeta(`Venta de droga con violencia: ${esc(nomLoc(g.miembros[0].r.localidad))}`, `${esc(capW(g.miembros[0].r.calle))} ${esc(g.miembros[0].r.altura)} · ${g.heridos ? plural(g.heridos, 'herido u homicidio', 'heridos u homicidios') + ' · ' : ''}${plural(g.violentos.length, 'hecho violento', 'hechos violentos')} cerca<br><span class="hint">${com(val(g.miembros[0].r,'comisaria'))}</span>`, '#7B1E2B')).join('')}
-${reinc.map(z => tarjeta(`Allanado y sigue la venta: ${esc(nomLoc(z.g.miembros[0].r.localidad))}`, `${esc(capW(z.g.miembros[0].r.calle))} ${esc(z.g.miembros[0].r.altura)} · allanado el ${fmtF(z.allan[0].fecha)}, ${plural(z.despues.length, 'denuncia', 'denuncias')} de venta después`, '#B0281F')).join('')}
-${(M?.enc || []).slice(0, 5).map(z => tarjeta(`Zona que se encendió: ${esc(capW(z.calle))}`, `${esc(nomLoc(z.loc))} · ${z.u} hechos en la última semana contra ${z.a.toFixed(1)} por semana antes (${esc(z.mods)})`, '#E07A1F')).join('')}
-${pats.map(c => tarjeta(esc(patronTitulo(c)), patronTexto(c), '#5B3E96')).join('')}
+  ${partidosS.length > 1 && !corto ? `<tr><td colspan="4" class="sep">Por partido</td></tr>${partidosS.map(p => filaC(nomLoc(p), r => normP(r.partido) === p)).join('')}` : ''}
+  <tr><td colspan="4" class="sep">Modalidades más frecuentes</td></tr>${modsTop.slice(0, corto ? 3 : 6).map(([k]) => filaC(k, r => modK(r) === k)).join('')}</table>
+  <p class="hint">${sinCmp ? 'Cambio: se muestra cuando las dos semanas estén cargadas al 90% o más. ' : ''}El cambio se calcula por día${dS !== dP ? ` (${esc(nA.corto)} tiene ${dS} días y ${esc(nB.corto)} ${dP})` : ''}. En rojo sube, en verde baja.</p>` : `<p class="hint">${SEM.length > 1 ? 'Sin comparación.' : 'Es la primera semana cargada: la comparación aparece desde la próxima.'}</p>`}
+${V && V.lista.length ? `<h2>Ventanas sugeridas para evaluación operativa</h2><div class="big">${si + 1 < 3 ? `Estas son las <b>${corto ? Math.min(3, V.lista.length) : V.lista.length} zonas y horarios</b> con más robos, hurtos y motos. Con ${plural(si + 1, 'semana', 'semanas')} de datos son orientativas: se confirman cuando se repiten semana a semana.` : `Las <b>${V.lista.length} zonas y horarios</b> juntan el <b>${Math.round(100 * V.cubiertos / V.total)}%</b> de los robos, hurtos y motos con hora: el resto está más disperso.`}<br><span class="hint">Son concentraciones de hechos por lugar, día y horario. La asignación de recursos la decide la conducción, con la información del territorio.</span></div>
+${V.lista.slice(0, corto ? 3 : 99).map((v, j) => tarjeta(`${v.i + 1}. ${esc(v.g)} · ${FR_TXT[v.fr]}`, `${esc(capW(v.calle))}, ${esc(nomLoc(v.loc))} · ${plural(v.items.length, 'hecho', 'hechos')} (${esc(v.mods)})<br><span class="hint">${com(v.com)}</span>`, '#1D4A73', iV[j])).join('')}` : ''}
+${tipo === 'pdf' ? (corto ? mapaTeselas(anal, marc.filter(x => (x.k === 'v' && x.n <= 3) || x.k === 'vv' || x.k === 'e'), '', '<h2>Mapa</h2>', 410) : mapasInforme(anal, marc)) : `<h2>Mapa</h2><div class="chips" id="chips"></div><div id="mapa"></div><div class="mbar"><button type="button" onclick="verTodo()">Ver todo el mapa</button></div>`}<p class="hint">Números en azul: ventanas sugeridas · rojo: zonas de venta de droga · bordó: venta con violencia · naranja: zonas que se encendieron · violeta: patrones.${tipo === 'pdf' ? ' Puntos grises: robos, hurtos y motos de la semana.' : ' Tocá una tarjeta para verla en el mapa, o un círculo del mapa para ver su tarjeta. Requiere internet.'}</p>
+${corto ? `<h2>Alertas principales</h2>${[...viol.map((g, j) => tarjeta(`Venta de droga con violencia: ${esc(nomLoc(g.miembros[0].r.localidad))}`, `${esc(capW(g.miembros[0].r.calle))} · ${plural(g.violentos.length, 'hecho violento', 'hechos violentos')} cerca<br><span class="hint">${com(val(g.miembros[0].r,'comisaria'))}</span>`, '#7B1E2B', iVi[j])), ...(M?.enc || []).slice(0, 5).map((z, j) => tarjeta(`Zona que se encendió: ${esc(capW(z.calle))}`, `${esc(nomLoc(z.loc))} · ${z.u} hechos en la última semana contra ${z.a.toFixed(1)} por semana antes`, '#E07A1F', iE[j])), ...escal.map(z => tarjeta(`Lesiones o amenazas que escalan: ${esc(nomLoc(z.g[0].localidad))}`, `${com(val(z.g[0],'comisaria'))} · ${z.g.length} denuncias en el mismo domicilio${z.arma ? ' · con arma' : ''}`, '#C2185B'))].slice(0, 3).join('') || '<p class="hint">Sin alertas principales.</p>'}${zonas.length ? `<p class="hint">Además: ${plural(zonas.length, 'zona', 'zonas')} de venta de droga con 4 o más denuncias (detalle en el informe completo).</p>` : ''}` : `<h2>Alertas</h2>
+${zonas.length ? tarjeta(`Zonas de venta de droga (4 o más denuncias de venta juntas): ${zonas.length}`, zonas.slice(0, inter ? 12 : 5).map((z, j) => { const t = esc([...new Set(z.m.map(x => nomLoc(x.r.localidad)))].join(', ')) + ` (${z.n} denuncias)`; return inter ? `<a class="lnk" data-m="${iZ[j]}" onclick="irA(${iZ[j]})">${t} ›</a>` : t; }).join('<br>') + (inter && zonas.length > 12 ? `<br><span class="hint">y ${zonas.length - 12} más en el mapa (rojo)</span>` : ''), '#B5172E') : ''}
+${viol.map((g, j) => tarjeta(`Venta de droga con violencia: ${esc(nomLoc(g.miembros[0].r.localidad))}`, `${esc(capW(g.miembros[0].r.calle))} · ${g.heridos ? plural(g.heridos, 'herido u homicidio', 'heridos u homicidios') + ' · ' : ''}${plural(g.violentos.length, 'hecho violento', 'hechos violentos')} cerca<br><span class="hint">${com(val(g.miembros[0].r,'comisaria'))}</span>`, '#7B1E2B', iVi[j])).join('')}
+${reinc.map(z => tarjeta(`Allanado y sigue la venta: ${esc(nomLoc(z.g.miembros[0].r.localidad))}`, `${esc(capW(z.g.miembros[0].r.calle))} · allanado el ${fmtF(z.allan[0].fecha)}, ${plural(z.despues.length, 'denuncia', 'denuncias')} de venta después`, '#B0281F')).join('')}
+${(M?.enc || []).slice(0, 5).map((z, j) => tarjeta(`Zona que se encendió: ${esc(capW(z.calle))}`, `${esc(nomLoc(z.loc))} · ${z.u} hechos en la última semana contra ${z.a.toFixed(1)} por semana antes (${esc(z.mods)})`, '#E07A1F', iE[j])).join('')}
+${pats.map((c, j) => tarjeta(esc(patronTitulo(c)), patronTexto(c), '#5B3E96', iP[j])).join('')}
 ${series.map(s => tarjeta(`Serie confirmada: ${esc(s.tipo)} · ${s.items.length} hechos`, `${esc(s.zona)} · ${fmtF(s.desde)} a ${fmtF(s.hasta)} · en común: ${esc(s.rasgos || '—')}`, '#2C7A4B')).join('')}
 ${escal.map(z => tarjeta(`Lesiones o amenazas que escalan: ${esc(nomLoc(z.g[0].localidad))}`, `${com(val(z.g[0],'comisaria'))} · ${z.g.length} denuncias en el mismo domicilio: primero amenaza y después lesiones${z.arma ? ' · con arma' : ''}${z.pareja ? ' · pareja o ex pareja' : ''}`, '#C2185B')).join('')}
-${!zonas.length && !viol.length && !reinc.length && !(M?.enc || []).length && !pats.length && !series.length && !escal.length ? '<p class="hint">Sin alertas esta semana.</p>' : ''}
-${O.n >= 3 ? `<h2>De dónde vienen los aprehendidos</h2><div class="big">De ${O.n} aprehendidos con domicilio cargado, <b>${Math.round(100 * O.otroPartido / O.n)}%</b> vive en otro partido${O.kmMed != null ? ` y la distancia típica entre su casa y el hecho es de <b>${O.kmMed.toFixed(1)} km</b>` : ''}.${O.corr.length ? '<br>' + O.corr.slice(0, 3).map(([k, n]) => `${esc(k.split(' → ').map(nomLoc).join(' → '))} (${n})`).join('<br>') : ''}</div>` : ''}
-${ACC.length ? `<h2>Resultado de las acciones</h2>${ACC.map(x => tarjeta(esc(x.a.desc), `Desde ${fmtF(x.a.fecha)}: ${x.za} → ${x.zd} hechos (${x.cambio > 0 ? '+' : ''}${Math.round(x.cambio * 100)}%)${x.resto != null ? `; el resto ${x.resto > 0 ? '+' : ''}${Math.round(x.resto * 100)}%` : ''}`, '#2C7A4B')).join('')}` : ''}
-<p class="hint" style="margin-top:20px">Robos, hurtos y motos (delitos prevenibles; sin hallazgos ni desarmaderos). Venta de droga y violencia, como contexto. Sin nombres, DNI ni domicilios de víctimas. Hecho con NEXO.</p></main>`;
+${!zonas.length && !viol.length && !reinc.length && !(M?.enc || []).length && !pats.length && !series.length && !escal.length ? '<p class="hint">Sin alertas esta semana.</p>' : ''}`}
+${O.n >= 3 ? `<h2>De dónde vienen los aprehendidos</h2><div class="big">De ${O.n} aprehendidos con domicilio cargado, <b>${Math.round(100 * O.otroPartido / O.n)}%</b> vive en otro partido${O.kmMed != null ? ` y la distancia típica entre su casa y el hecho es de <b>${O.kmMed.toFixed(1)} km</b>` : ''}.${O.corr.length && !corto ? '<br>' + O.corr.slice(0, 3).map(([k, n]) => `${esc(k.split(' → ').map(nomLoc).join(' → '))} (${n})`).join('<br>') : ''}</div>` : ''}
+${ACC.length && !corto ? `<h2>Resultado de las acciones</h2>${ACC.map(x => tarjeta(esc(x.a.desc), `Desde ${fmtF(x.a.fecha)}: ${x.za} → ${x.zd} hechos (${x.cambio > 0 ? '+' : ''}${Math.round(x.cambio * 100)}%)${x.resto != null ? `; el resto ${x.resto > 0 ? '+' : ''}${Math.round(x.resto * 100)}%` : ''}`, '#2C7A4B')).join('')}` : ''}
+<p class="hint" style="margin-top:20px">Cómo se arma: robos, hurtos y motos (delitos prevenibles; sin hallazgos ni desarmaderos), por fecha de denuncia, ${pend ? 'revisados y pendientes con lo que sugiere NEXO' : 'solo los revisados por las operadoras'}. El cambio se compara por día. Las ventanas, zonas y patrones muestran dónde se juntaron hechos; son hipótesis para evaluar, no prueban que sea la misma banda. Venta de droga y violencia, como contexto. Sin nombres, DNI ni domicilios exactos. Informe ${idInf} · USO INTERNO · NO REENVIAR. Hecho con NEXO.</p></main>`;
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEXO · ${esc(titulo)}</title>
 ${tipo === 'pdf' ? '' : '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/script>'}
 <style>body{margin:0;font:15px/1.45 -apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#F2F4F1;color:#17202A}header{background:#1D4A73;color:#fff;padding:16px}header h1{margin:0;font-size:19px}header p{margin:4px 0 0;font-size:13px;opacity:.9}
 main{padding:12px;max-width:640px;margin:0 auto}h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#5B6670;margin:20px 0 8px}.nums{display:grid;grid-template-columns:1fr 1fr;gap:8px}.num{background:#fff;border-radius:10px;padding:10px 12px}.num b{font-size:26px;display:block}.num span{font-size:12.5px;color:#5B6670}
-.card{background:#fff;border-radius:10px;padding:10px 12px;margin:0 0 8px;border-left:5px solid #1D4A73}.card div{font-size:14px;color:#3A4550;margin-top:2px}#mapa{height:340px;border-radius:10px;margin:6px 0}.hint{font-size:12px;color:#5B6670}.big{background:#fff;border-radius:10px;padding:12px;font-size:15px}
+.card{background:#fff;border-radius:10px;padding:10px 12px;margin:0 0 8px;border-left:5px solid #1D4A73}.card.cl{cursor:pointer;position:relative}.card.cl:active{background:#EEF3F8}.card .ver{display:block;margin-top:4px;font-size:12.5px;font-weight:700;color:#1D4A73}.card.sel,.lnk.sel{outline:3px solid #F08A24;outline-offset:1px}.lnk{color:#1D4A73;text-decoration:underline;cursor:pointer;border-radius:4px}@media print{.ver,.chips,.mbar{display:none}.clasif{border-radius:10px 10px 0 0}}.clasif{background:#7B1E2B;color:#fff;text-align:center;font:700 11.5px/1 Arial;letter-spacing:.12em;padding:6px 8px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.aviso{background:#FDECEA;border:1px solid #E5A29A;color:#7A1B12;border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:14px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.chips button,.mbar button{font:600 12.5px/1 inherit;font-family:inherit;border:1px solid #C9D3DC;background:#fff;color:#1D4A73;border-radius:999px;padding:7px 11px;cursor:pointer}.chips button.off{background:#F2F4F1;color:#8A949C;text-decoration:line-through}.mbar{display:flex;justify-content:flex-end;margin:4px 0}.vnum{width:26px;height:26px;border-radius:50%;background:#1D4A73;color:#fff;font:700 13px/26px Arial;text-align:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}.pop a{display:inline-block;margin-top:6px;font-weight:700;color:#1D4A73;cursor:pointer}.card div{font-size:14px;color:#3A4550;margin-top:2px}#mapa{height:340px;border-radius:10px;margin:6px 0}.hint{font-size:12px;color:#5B6670}.big{background:#fff;border-radius:10px;padding:12px;font-size:15px}
 .mt .lbl{display:none}.mt.sinfondo .lbl{display:inline}.mt img{max-width:none}.atr{position:absolute;right:4px;bottom:2px;font-size:9px;color:#5B6670;background:rgba(255,255,255,.7);padding:0 3px}.mtit{font-weight:700;font-size:13px;margin:10px 0 4px;color:#3A4550}.mbloque{break-inside:avoid}.mt{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact;margin:0 auto 8px}
 table.cmp{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;font-size:14px}table.cmp th{background:#DCE7F1;text-align:right;padding:6px 8px;font-size:12.5px}table.cmp th:first-child,table.cmp td:first-child{text-align:left}table.cmp td{padding:5px 8px;border-top:1px solid #E6EAE4;text-align:right}table.cmp td.sep{background:#F2F4F1;color:#5B6670;font-size:12px;text-transform:uppercase;letter-spacing:.05em;text-align:left}
 ${CSS_PG}
-@media print{body{background:#fff}header{-webkit-print-color-adjust:exact;print-color-adjust:exact;border-radius:10px}.card,.num,.big,table.cmp tr{break-inside:avoid}.card,.num,.big,table.cmp{border:1px solid #DDE2DA}.card,table.cmp th{-webkit-print-color-adjust:exact;print-color-adjust:exact}main{max-width:none;padding:12px 0}}</style></head><body>
-${tipo === 'pdf' ? envolverImpresion(cuerpo) : cuerpo}
-${tipo === 'pdf' ? '<script>(function(){const t0=Date.now();(function esperar(){const im=[...document.images];if(im.every(i=>i.complete)||Date.now()-t0>9000)return setTimeout(()=>window.print(),300);setTimeout(esperar,250)})()})()<\/script>' : ''}<script>if(window.L)try{const M=${JSON.stringify(marc)};const m=L.map('mapa');L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(m);const b=[];M.forEach(x=>{L.circle(x.ll,{radius:x.r,color:x.c,weight:2,fillOpacity:.25}).bindPopup(x.t).addTo(m);b.push(x.ll)});if(b.length)m.fitBounds(b,{padding:[20,20],maxZoom:15});else m.setView([-34.7,-58.5],11)}catch(e){document.getElementById('mapa').outerHTML='<p class="hint">El mapa necesita internet.</p>'}<\/script></body></html>`;
+@media print{body{background:#fff}header{-webkit-print-color-adjust:exact;print-color-adjust:exact;border-radius:10px}.card,.num,.big,table.cmp tr{break-inside:avoid}.card,.num,.big,table.cmp{border:1px solid #DDE2DA}.card,table.cmp th{-webkit-print-color-adjust:exact;print-color-adjust:exact}main{max-width:none;padding:12px 0}}h2{break-after:avoid}
+.corto .nums{grid-template-columns:repeat(5,1fr);gap:6px}.corto .num{padding:7px 9px}.corto .num b{font-size:21px}.corto .num span{font-size:11.5px}.corto h2{margin:12px 0 6px}.corto .card{padding:7px 10px;margin:0 0 6px}.corto .card div{font-size:13px}.corto table.cmp{font-size:12.5px}.corto table.cmp td{padding:3px 8px}.corto .big{padding:9px 11px;font-size:14px}
+@media (max-width:520px){.corto .nums{grid-template-columns:1fr 1fr}}</style></head><body${corto ? ' class="corto"' : ''}>
+${tipo === 'pdf' ? envolverImpresion(cuerpo, `Uso interno · No reenviar · Informe ${idInf} · datos al ${fmtF(fCorte || S[1])}`) : cuerpo}
+${tipo === 'pdf' ? '<script>(function(){const t0=Date.now();(function esperar(){const im=[...document.images];if(im.every(i=>i.complete)||Date.now()-t0>9000)return setTimeout(()=>window.print(),300);setTimeout(esperar,250)})()})()<\/script>' : ''}${tipo === 'pdf' ? '' : `<script>${MAPA_INTERACTIVO.replace('__M__', () => JSON.stringify(marc).replace(/</g, '\\u003c'))}<\/script>`}</body></html>`;
   const nombre = `NEXO_${kind.replace(/ /g, '_')}_${nA.corto.replace(/[^0-9a-z]+/gi, '_')}`;
   if (tipo === 'pdf') { const w = window.open('', '_blank'); if (!w) return toast('El navegador bloqueó la ventana. Permití las ventanas emergentes para este sitio.'); w.document.write(html); w.document.close(); toast('En la ventana de impresión elegí “Guardar como PDF” y mandá ese PDF por WhatsApp.', 5000); return html; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type:'text/html' })); a.download = nombre + '.html'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
@@ -3160,6 +3188,9 @@ document.addEventListener('click', e => {
           <div id="pBx" hidden><select id="pB0">${SEM.map((w, i) => `<option value="${i}"${i === Math.max(0, L - 1) ? ' selected' : ''}>desde ${fLargo(w[0], w[0]).split(' al ')[0]} ${fLargo(w[0], w[0]).split(' al ')[1].replace(/^\d+ /, '')}</option>`).join('')}</select>
           <select id="pB1">${SEM.map((w, i) => `<option value="${i}"${i === Math.max(0, L - 1) ? ' selected' : ''}>hasta ${fLargo(w[1], w[1]).split(' al ')[1]}</option>`).join('')}</select>
           <div class="seg" style="flex-wrap:wrap;gap:6px;margin:6px 0">${Object.entries(meses).map(([k, ix]) => `<button class="btn sm" type="button" onclick="pSet('B',${ix[0]},${ix.at(-1)})">${capW(MESES_N[+k.slice(5) - 1])}</button>`).join('')}</div></div></div>` : '<p class="hint">Cargá primero el crudo de la semana.</p>'}
+      <div style="margin-top:10px;display:grid;gap:6px"><b>Opciones</b>
+        <label class="hint" style="display:flex;gap:6px;align-items:flex-start"><input type="checkbox" id="pCorto" checked> <span><b>Versión corta para el mando</b> (2 páginas: situación, 3 ventanas, 3 alertas y un mapa). Sin tildar sale el informe completo.</span></label>
+        <label class="hint" style="display:flex;gap:6px;align-items:flex-start"><input type="checkbox" id="pPend"> <span><b>Sumar los pendientes como señal preliminar</b> (con lo que sugiere NEXO, sin revisar). Sin tildar, los números son solo de hechos revisados por las operadoras.</span></label></div>
       <div style="display:grid;gap:8px;margin-top:10px"><button class="btn primary" data-act="partePdf">PDF para WhatsApp (recomendado)</button><span class="hint">Se abre la ventana de impresión: elegí “Guardar como PDF” y mandá ese archivo. Se abre en cualquier celular.</span>
       <button class="btn" data-act="parteHtml">Página interactiva (con mapa que se mueve)</button><span class="hint">Archivo .html: en el celular hay que abrirlo con Chrome y necesita internet para el mapa.</span>
       <button class="btn sm" onclick="document.getElementById('modal').hidden=true">Cancelar</button></div>`; $('#modal').hidden = false; return; }
@@ -3168,7 +3199,8 @@ document.addEventListener('click', e => {
     let i0 = g('pA0'), i1 = g('pA1'); if (i0 < 0) i0 = i1 = SEM.length - 1; if (i1 < i0) [i0, i1] = [i1, i0];
     const A = [SEM[i0][0], SEM[i1][1]], modo = $('#pB')?.value || 'auto';
     let B = null; if (modo === 'auto') B = periodoAnterior(SEM, i0, i1); else if (modo === 'x') { let j0 = g('pB0'), j1 = g('pB1'); if (j1 < j0) [j0, j1] = [j1, j0]; B = [SEM[j0][0], SEM[j1][1]]; }
-    $('#modal').hidden = true; return generarParte(a === 'partePdf' ? 'pdf' : 'html', { a: A, b: B }); }
+    const corto = !!$('#pCorto')?.checked, conPend = !!$('#pPend')?.checked;
+    $('#modal').hidden = true; return generarParte(a === 'partePdf' ? 'pdf' : 'html', { a: A, b: B, corto, pend: conPend }); }
   if (a === 'focoOrig') { FOCO = { orig: true }; pintarMapa._fit = false; return reAnalisis(); }
   if (a === 'bajarPuntos') return bajarPuntos();
   if (a === 'backupYa') return exportar();
