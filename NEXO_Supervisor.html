@@ -595,7 +595,7 @@ function sugKeyword(r, k, d, m){
     if (d === 'AUTOMOTOR') return primero(t, [[/(dejo|habia dejado|se encontraba|lo dejo|quedo) estacionad\w*/, 'Levantamiento'], [/(bajate|descender|lo obligan|la obligan|arma de fuego|pistola)/, 'Asalto']]);
     return null;
   }
-  if (k === 'arma') return primero(t, [[/arma de fuego|pistola|revolver|escopeta|calibre/, 'Fuego'], [/cuchillo|arma blanca|navaja|cortante|punzante|destornillador/, 'Blanca'], [/golpe\w*|empuj\w*|forceje\w*|patea\w*|tirate al piso|intimidac/, 'Sin arma']]);
+  if (k === 'arma') return primero(t, [[/arma de fuego|pistola|revolver|escopeta|calibre/, 'Fuego'], [/cuchillo|arma blanca|navaja|cortante|punzante|destornillador/, 'Blanca'], [/golpe\w*|empuj\w*|forceje\w*|patea\w*|tirate al piso|intimidac|arrebat\w*|tiron\w*|manotazo|pinas|trompad\w*|sin (uso de )?armas?/, 'Sin arma']]);
   if (k === 'movil') return primero(t, [[/\b(motochorr\w*|motocicleta|motovehiculo|moto|motos)\b/, 'Moto'], [/\ba pie\b|huye\w* corriendo|corriendo/, 'A pie'], [/\b(a bordo de un|en un|descienden de un|desciende\w* de un) (automovil|auto|vehiculo|rodado)\b/, 'Auto']]);
   if (k === 'vinculo') return primero(t, [[/\b(ex ?pareja|ex novi[oa]|ex concubin\w*|concubin\w*|pareja|esposo|esposa|marido|novi[oa]|ex esposo|ex marido|padre de (mi|sus) hij)/, 'Pareja o ex pareja'], [/\b(mi|su) (padre|madre|hij[oa]|herman[oa]|ti[oa]|prim[oa]|cunad[oa]|suegr[oa]|nuera|yerno|abuel[oa]|niet[oa]|sobrin[oa])\b/, 'Familiar'], [/\bvecin[oa]s?\b/, 'Vecino'], [/\b(desconocid[oa]s?|sujeto que no conoce|a quien no conoce)\b/, 'Desconocido'], [/\b(conocid[oa]|compa[nñ]ero de trabajo|amig[oa])\b/, 'Conocido']]);
   if (k === 'lugarl') return primero(t, [[/\b(su domicilio|su vivienda|su casa|interior de|dentro de la vivienda|en la vivienda)\b/, 'Vivienda'], [/\b(via publica|en la calle|en la esquina|en la vereda|parada)\b/, 'Vía pública']]);
@@ -912,9 +912,10 @@ function partesParejo(){
   const grupos = Object.values(g).map(x => { x.p = Object.entries(x.part).sort((a, b) => b[1] - a[1])[0][0]; x.o = ORDEN_PART.indexOf(x.p); return x; })
     .sort((a, b) => (a.o - b.o) || a.dep.localeCompare(b.dep));
   const partes = Array.from({ length: n }, (_, i) => ({ label: `Operadora ${i + 1}`, rows: [] }));
+  const w = Array.from({ length: n }, (_, i) => +((reparto().w || [])[i]) || 1), wDesde = i => w.slice(i).reduce((a, b) => a + b, 0);
   let i = 0, resto = rows.length;
   for (const gr of grupos) {
-    const meta = resto / (n - i), cur = partes[i].rows.length;
+    const meta = resto * w[i] / wDesde(i), cur = partes[i].rows.length;
     if (i < n - 1 && cur > 0 && cur + gr.rows.length / 2 > meta) { resto -= cur; i++; }
     partes[i].rows.push(...gr.rows);
   }
@@ -1027,8 +1028,8 @@ function exportar(){
   const ser = [['Serie','Tipo','Hechos','Desde','Hasta','Zona','Rasgos en común','Estado','N° de hechos']];
   A.series.forEach(s => ser.push([s.key, s.tipo, s.items.length, s.desde, s.hasta, s.zona, s.rasgos, SERIES_EST[s.key] || 'Para revisar', s.items.map(r => r.n).join(', ')]));
   XLSX.utils.book_append_sheet(wb, hojaDe(ser, []), 'SERIES');
-  const cr = [['Dominio','Vehículo','Robado (fecha)','Robado (localidad)','Modalidad','Hallado (fecha)','Hallado (localidad)','Días hasta aparecer','Distancia (km)','Resultado']];
-  A.cruces.forEach(c => cr.push([c.dom, c.veh, c.robo ? fechaFinal(c.robo) : '', c.robo?.localidad || '', c.robo ? val(c.robo,'modal') : '', c.hall ? fechaFinal(c.hall) : '', c.hall?.localidad || '', c.dias ?? '', c.dist != null ? +c.dist.toFixed(1) : '', c.resultado]));
+  const cr = [['Dominio','Vehículo','Robado (fecha)','Robado (localidad)','Modalidad','Hallado (fecha)','Hallado (localidad)','Días hasta aparecer','Distancia (km)','Resultado','Posible uso en otro hecho']];
+  A.cruces.forEach(c => cr.push([c.dom, c.veh, c.robo ? fechaFinal(c.robo) : '', c.robo?.localidad || '', c.robo ? val(c.robo,'modal') : '', c.hall ? fechaFinal(c.hall) : '', c.hall?.localidad || '', c.dias ?? '', c.dist != null ? +c.dist.toFixed(1) : '', c.resultado, (c.uso || []).map(u => `N° ${u.r.n} (${val(u.r,'modal') || val(u.r,'delito')}, ${Math.round(1000 * Math.min(u.dR, u.dH))} m${u.fuerte ? ', describe la moto' : ''})`).join('; ')]));
   XLSX.utils.book_append_sheet(wb, hojaDe(cr, [2, 5]), 'CRUCES DOMINIO');
   }
   const st = estadisticas();
@@ -1327,10 +1328,19 @@ function aplicarSugerencias(r){
   if (!r.hora && !r.f.hora1 && (sug(r,'hora')||{}).v) r.f.hora1 = sug(r,'hora').v;
   if (!v.mapa && !r.f.coord) r.f.coord = 'Sin dato';
 }
+// antes de guardar: si arma o movilidad quedan en "S/D" (o vacías) y el relato trae el dato, se avisa una vez
+function avisoSD(r){
+  const v = visibles(r), t = textoLimpio(r), out = [], vac = k => { const x = r.f[k] || (sug(r,k)||{}).v || ''; return !x || x === 'S/D'; };
+  if (v.arma && vac('arma')) { const k = sugKeyword(r, 'arma'); if (k && k.v) out.push(`arma: el relato sugiere "${k.v}"`); else if (/\barmas?\b/.test(t)) out.push('arma: el relato menciona un arma'); }
+  if (v.autores && vac('movil')) { const k = sugKeyword(r, 'movil'); if (k && k.v) out.push(`movilidad: el relato sugiere "${k.v}"`); }
+  return out.length ? 'Revisá ' + out.join(' · ') + '.' : '';
+}
 function guardarYSeguir(estado){
   const r = RECS.get(CUR); if (!r) return;
   const msg = t => { const el = $('#missing'); el.hidden = false; el.textContent = t; };
-  if (estado === 'Completo') { const m = faltantes(r); if (m.length) return msg('Falta: ' + m.join(', ') + '.'); aplicarSugerencias(r); }
+  if (estado === 'Completo') { const m = faltantes(r); if (m.length) return msg('Falta: ' + m.join(', ') + '.');
+    const av = avisoSD(r); if (av && r._avisoSD !== CUR + av) { r._avisoSD = CUR + av; return msg(av + ' Si igual va "S/D", tocá "Guardar y siguiente" de nuevo.'); }
+    aplicarSugerencias(r); }
   if (estado === 'Consultar' && !(r.f.obs||'').trim()) { msg('Escribí en Observaciones cuál es la duda y volvé a tocar Consultar.'); $('#i_obs').focus(); return; }
   guardarTiempo(); r.f.estado = estado; persistir(r);
   sinceExport++; lsSet(MODO + '_rd_since', sinceExport); actualizarBanner(); renderStats();
@@ -1454,6 +1464,9 @@ function analizar(base){
   // cruce de dominios
   const porDom = {};
   for (const r of base) { const d = normDom(val(r,'dom')); if (d.length >= 6 && val(r,'delito') === 'AUTOMOTOR') (porDom[d] ||= []).push(r); }
+  // un hallazgo puede traer más de un vehículo: también se cruzan los otros dominios que nombra el acta
+  for (const r of base) { if (val(r,'delito') !== 'AUTOMOTOR' || val(r,'modal') !== 'Hallazgo') continue; const d0 = normDom(val(r,'dom'));
+    for (const m of String(r.relato || '').toUpperCase().matchAll(/\b([A-Z]\d{3}[A-Z]{3}|\d{3}[A-Z]{3}|[A-Z]{2}\d{3}[A-Z]{2}|[A-Z]{3}\d{3})\b/g)) { const d = normDom(m[1]); if (d !== d0 && porDom[d] && !porDom[d].includes(r)) porDom[d].push(r); } }
   const cruces = [];
   for (const [dom, rs] of Object.entries(porDom)) {
     const robo = rs.find(r => ['Asalto','Levantamiento'].includes(val(r,'modal'))), hall = rs.find(r => val(r,'modal') === 'Hallazgo');
@@ -1464,8 +1477,41 @@ function analizar(base){
     if (robo && hall || robo) cruces.push({ dom, veh: val(robo || hall, 'vehiculo'), robo, hall, dias, dist, resultado });
     else cruces.push({ dom, veh: val(hall,'vehiculo'), robo:null, hall, dias, dist, resultado });
   }
-  cruces.sort((a,b) => (b.robo && b.hall ? 1 : 0) - (a.robo && a.hall ? 1 : 0));
-  return { geo, series, cruces };
+  cruces.forEach(c => { if (c.robo && c.hall) c.uso = usoVehiculo(c); });
+  cruces.sort((a,b) => (b.robo && b.hall ? 1 : 0) - (a.robo && a.hall ? 1 : 0) || (b.uso?.length || 0) - (a.uso?.length || 0));
+  return { geo, series, cruces, descarte: puntosDescarte() };
+}
+/* ---------- vehículos robados: ¿se usaron para otro hecho? y puntos de descarte ---------- */
+// hechos con autores en moto (o asaltos de vehículo) entre el robo y el hallazgo, a menos de 1,2 km de donde se robó o apareció
+function usoVehiculo(c){
+  const H = 36e5, ms = r => { const f = fechaFinal(r); if (!f) return null; const h = horaFinal(r); return new Date(f + 'T' + (h ? String(h).padStart(5, '0').slice(0, 5) : '12:00') + ':00').getTime(); };
+  const t0 = ms(c.robo), t1 = ms(c.hall) ?? null, a = latlon(c.robo), b = latlon(c.hall); if (!t0 || (!a && !b)) return [];
+  const hhora = !!horaFinal(c.hall), fin = t1 != null ? Math.min(t1 + 0.5 * H, t0 + 72 * H) : t0 + 48 * H;
+  const COL = ['negr','blanc','roj','azul','gris','verde','amarill','naranj','bordo','plat'];
+  const vt = norm(c.veh || ''), cc = (vt.match(/(?:^|\D)(70|90|100|110|125|150|200|250|300)(?:\D|$)/) || [])[1], toks = vt.split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !/^\d+$/.test(w) && !COL.some(k => w.startsWith(k))), col = COL.find(k => vt.includes(k));
+  const enMoto = r => /moto/i.test(val(r,'movil') || '') || val(r,'modal') === 'Motochorro';
+  const out = [];
+  for (const x of RECS.values()) {
+    if (x.id === c.robo.id || x.id === c.hall.id || (x.f.estado || 'Pendiente') === 'Descartar') continue;
+    const d = val(x,'delito'); if (!(['ROBO','HURTO'].includes(d) || (d === 'AUTOMOTOR' && val(x,'modal') === 'Asalto'))) continue;
+    if (!enMoto(x) && !(d === 'AUTOMOTOR' && /moto/.test(norm(val(x,'tveh') || '')))) continue;
+    if (normDom(val(x,'dom')) === c.dom) continue;
+    const tx = ms(x), l = latlon(x); if (!tx || !l) continue;
+    if (tx < t0 || tx > fin || (!horaFinal(x) && fechaFinal(x) === fechaFinal(c.robo))) continue;
+    const dR = a ? km(a[0], a[1], l[0], l[1]) : 99, dH = b ? km(b[0], b[1], l[0], l[1]) : 99; if (Math.min(dR, dH) > 1.2) continue;
+    const t = textoLimpio(x), marca = toks.filter(w => t.includes(w)), color = !!(col && /\bmoto\w*/.test(t) && t.includes(col)), cc0 = cc && new RegExp('\\b' + cc + '\\b').test(t) ? cc : '';
+    out.push({ r: x, dR, dH, marca: cc0 && color ? marca.concat(cc0 + ' cc') : marca, color, fuerte: marca.length > 0 || !!(color && cc0) });
+  }
+  return out.sort((p, q) => (q.fuerte - p.fuerte) || Math.min(p.dR, p.dH) - Math.min(q.dR, q.dH)).slice(0, 5);
+}
+// lugares donde aparecen vehículos robados: 3 o más hallazgos a menos de 200 m, o el acta dice que ahí suelen tirarlos
+function puntosDescarte(){
+  const hs = [...RECS.values()].filter(r => (r.f.estado || 'Pendiente') !== 'Descartar' && val(r,'modal') === 'Hallazgo' && latlon(r)).map(r => ({ r, ll: latlon(r), dice: /(suele\w*|en ocasiones|habitualmente|frecuentemente|siempre) (arroja\w*|deja\w*|abandona\w*|descarta\w*|tira\w*)|(arroja\w*|abandona\w*|descarta\w*|tira\w*) (motos|vehiculos|rodados) (robad|sustra)/.test(textoLimpio(r)) }));
+  const usados = new Set(), out = [];
+  hs.forEach(h => { if (usados.has(h.r.id)) return; const g = hs.filter(x => !usados.has(x.r.id) && km(h.ll[0], h.ll[1], x.ll[0], x.ll[1]) <= 0.2);
+    if (g.length >= 3 || g.some(x => x.dice)) { g.forEach(x => usados.add(x.r.id)); const lat = g.reduce((s, x) => s + x.ll[0], 0) / g.length, lon = g.reduce((s, x) => s + x.ll[1], 0) / g.length;
+      out.push({ n: g.length, dice: g.some(x => x.dice), ll: [lat, lon], loc: nomLoc(g[0].r.localidad), calle: g[0].r.calle || '', motos: g.filter(x => esMoto(x.r)).length, rs: g.map(x => x.r) }); } });
+  return out.sort((a, b) => b.dice - a.dice || b.n - a.n);
 }
 // Hecho violento: armas, heridos, homicidios, robos con arma, asaltos de vehículo, entraderas y asaltos en vivienda, privación de la libertad
 function esViolento(x){
@@ -1586,8 +1632,11 @@ function renderAnalisis(){
       <p class="hint">Es una asociación, no prueba causa. Sirve para elegir dónde mirar: robos para comprar droga, reducción de celulares o conflictos armados alrededor del punto.</p>`
       : '<p class="hint">Hacen falta hechos de narcomenudeo ubicados y al menos 10 hechos de otros delitos.</p>'}
 
-    ${catDe('AUTOMOTOR','') === 'fuera' ? '' : `<h3>Vehículos robados y hallados · ${conCruce.length} cruces</h3>`}
-    ${A.cruces.length ? `<table class="t"><tr><th>Dominio</th><th>Robado</th><th>Hallado</th><th>Resultado</th></tr>${A.cruces.slice(0, 40).map(c => `<tr class="cl" data-cruce="${esc(c.dom)}"><td class="mono">${esc(c.dom)}<br><span class="hint">${esc(c.veh)}</span></td><td>${c.robo ? `<button class="nlink" onclick="event.stopPropagation();verDenuncia('${esc(c.robo.id)}')">N° ${c.robo.n}</button> ` + fmtF(fechaFinal(c.robo)) + '<br>' + esc(c.robo.localidad) : '—'}</td><td>${c.hall ? `<button class="nlink" onclick="event.stopPropagation();verDenuncia('${esc(c.hall.id)}')">N° ${c.hall.n}</button> ` + fmtF(fechaFinal(c.hall)) + '<br>' + esc(c.hall.localidad) : '—'}</td><td>${esc(c.resultado)}${c.dist != null ? `<br><span class="hint">${c.dist.toFixed(1)} km</span>` : ''}</td></tr>`).join('')}</table>` : '<p class="hint">Sin dominios cargados todavía.</p>'}
+    ${catDe('AUTOMOTOR','') === 'fuera' && catDe('MOTOS','') === 'fuera' ? '' : `<h3>Vehículos robados y hallados · ${conCruce.length} cruces${A.cruces.filter(c => c.uso?.length).length ? ` · ${A.cruces.filter(c => c.uso?.length).length} con posible uso en otro hecho` : ''}</h3>
+      <p class="hint">"Posible uso": hechos cometidos por autores en moto entre el robo y el hallazgo, a menos de 1,2 km de donde se robó o apareció. En negrita, si el relato describe una moto de la misma marca o modelo, o del mismo color y cilindrada. Es una pista para revisar, no prueba que sea la misma moto.</p>`}
+    ${A.cruces.length ? `<table class="t"><tr><th>Dominio</th><th>Robado</th><th>Hallado</th><th>Resultado</th><th>Posible uso en otro hecho</th></tr>${A.cruces.slice(0, 40).map(c => `<tr class="cl" data-cruce="${esc(c.dom)}"><td class="mono">${esc(c.dom)}<br><span class="hint">${esc(c.veh)}</span></td><td>${c.robo ? `<button class="nlink" onclick="event.stopPropagation();verDenuncia('${esc(c.robo.id)}')">N° ${c.robo.n}</button> ` + fmtF(fechaFinal(c.robo)) + '<br>' + esc(c.robo.localidad) : '—'}</td><td>${c.hall ? `<button class="nlink" onclick="event.stopPropagation();verDenuncia('${esc(c.hall.id)}')">N° ${c.hall.n}</button> ` + fmtF(fechaFinal(c.hall)) + '<br>' + esc(c.hall.localidad) : '—'}</td><td>${esc(c.resultado)}${c.dist != null ? `<br><span class="hint">${c.dist.toFixed(1)} km</span>` : ''}</td><td>${c.uso?.length ? c.uso.map(u => `<button class="nlink" onclick="event.stopPropagation();verDenuncia('${esc(u.r.id)}')">${u.fuerte ? '<b>' : ''}N° ${u.r.n}${u.fuerte ? '</b>' : ''}</button> <span class="hint">${esc(val(u.r,'modal') || val(u.r,'delito'))}, ${Math.round(1000 * Math.min(u.dR, u.dH))} m del ${u.dH <= u.dR ? 'hallazgo' : 'robo'}${u.fuerte ? ' · describe ' + esc([...u.marca, u.color ? 'color' : ''].filter(Boolean).join(', ')) : ''}</span>`).join('<br>') : (c.robo && c.hall ? '<span class="hint">—</span>' : '')}</td></tr>`).join('')}</table>` : '<p class="hint">Sin dominios cargados todavía.</p>'}
+    ${A.descarte?.length ? `<h3>Lugares donde aparecen vehículos robados · ${A.descarte.length}</h3><p class="hint">3 o más hallazgos a menos de 200 m, o el acta dice que ahí suelen tirarlos. Sirve para recorridas o cámaras.</p>
+      <table class="t"><tr><th>Lugar</th><th>Hallazgos</th><th></th></tr>${A.descarte.slice(0, 15).map(d => `<tr><td>${esc(capW(d.calle))}, ${esc(d.loc)}${d.dice ? '<br><span class="hint">el acta dice que ahí suelen tirarlos</span>' : ''}</td><td>${d.n}${d.motos ? ` <span class="hint">(${d.motos} motos)</span>` : ''}</td><td>${d.rs.slice(0, 4).map(r => `<button class="nlink" onclick="verDenuncia('${esc(r.id)}')">N° ${r.n}</button>`).join(' ')}</td></tr>`).join('')}</table>` : ''}
     ${MODO === 'supervisor' && catDe('LESIONES','') === 'aparte' ? lesionesHTML(lesionesDe(fp, fc), true) : ''}
     ${MODO === 'supervisor' ? repetidosHTML() : ''}
     ${MODO === 'supervisor' ? contextoHTML(analisisContexto(base)) : ''}
@@ -1807,13 +1856,15 @@ function renderCfg(box){
       <label class="hint" style="display:flex;gap:6px;align-items:center"><input type="radio" name="repModo" value="zona"${reparto().modo !== 'parejo' ? ' checked' : ''}> <b>Por zona</b> (Oeste y Sur por separado):
         ${ASIG_OPS.map(a => `${esc(zonaDe(a))} <select data-opszona="${esc(zonaDe(a))}">${[1,2,3,4].map(n => `<option${opsZona(zonaDe(a)) === n ? ' selected' : ''}>${n}</option>`).join('')}</select>`).join(' ')}</label>
       <label class="hint" style="display:flex;gap:6px;align-items:center"><input type="radio" name="repModo" value="parejo"${reparto().modo === 'parejo' ? ' checked' : ''}> <b>Parejo entre</b> <select data-repn>${[2,3,4,5,6,7,8].map(n => `<option${reparto().n === n ? ' selected' : ''}>${n}</option>`).join('')}</select> operadoras (los 6 partidos, la misma cantidad de hechos cada una)</label>
+      ${reparto().modo === 'parejo' ? `<div class="hint" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-left:22px">Cantidad: ${Array.from({ length: reparto().n }, (_, j) => `Operadora ${j + 1} <select data-repw="${j}">${[['1','normal'],['1.25','+25%'],['1.5','+50%'],['2','el doble'],['0.75','−25%'],['0.5','la mitad']].map(([v, l]) => `<option value="${v}"${String((reparto().w || [])[j] || 1) === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`).join(' · ')}</div>` : ''}
     </div>
-    <p class="hint">Parejo sirve cuando alguien falta o se suma gente: cada comisaría sigue entera y las del mismo partido van juntas.</p>`;
+    <p class="hint">Parejo sirve cuando alguien falta o se suma gente: cada comisaría sigue entera y las del mismo partido van juntas. Con “Cantidad” le das más (o menos) a una operadora: “+50%” recibe una vez y media lo de las que están en “normal”.</p>`;
   el.querySelectorAll('[data-cat]').forEach(s => s.onchange = () => { const antes = CATCFG[s.dataset.cat] || 'analizar'; const c = lsGet(MODO + '_rd_cat', {}); c[s.dataset.cat] = s.value; lsSet(MODO + '_rd_cat', c); CATCFG = null; catDe('', '');
     refrescarPaquetes(); if (box) { FOCO = null; reAnalisis(); } else renderCfg(); toast('Guardado.'); });
-  const guardaRep = o => { lsSet(MODO + '_rd_reparto', Object.assign(reparto(), o)); refrescarPaquetes(); toast('Guardado.'); };
+  const guardaRep = o => { lsSet(MODO + '_rd_reparto', Object.assign(reparto(), o)); refrescarPaquetes(); renderCfg(box); toast('Guardado.'); };
   el.querySelectorAll('[name="repModo"]').forEach(r => r.onchange = () => guardaRep({ modo: r.value }));
   const rn = el.querySelector('[data-repn]'); if (rn) rn.onchange = () => { guardaRep({ n: +rn.value, modo: 'parejo' }); el.querySelector('[name="repModo"][value="parejo"]').checked = true; };
+  el.querySelectorAll('[data-repw]').forEach(s => s.onchange = () => { const w = Array.from({ length: reparto().n }, (_, j) => +((reparto().w || [])[j]) || 1); w[+s.dataset.repw] = +s.value; guardaRep({ w }); });
   el.querySelectorAll('[data-opszona]').forEach(s => s.onchange = () => { OPS_ZONA = Object.assign(lsGet(MODO + '_rd_opszona', {}), { [s.dataset.opszona]: +s.value }); lsSet(MODO + '_rd_opszona', OPS_ZONA); refrescarPaquetes(); toast('Guardado.'); });
 }
 function renderCapasSetup(){
