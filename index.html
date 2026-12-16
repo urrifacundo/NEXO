@@ -2849,10 +2849,13 @@ function generarParte(tipo, opt){
   const partidosS = [...new Set(anal.concat(antes).map(r => normP(r.partido)))].sort((a, b) => ORDEN_PART.indexOf(a) - ORDEN_PART.indexOf(b));
   const modK = r => nomDel(val(r,'delito')).replace(/s$/, '') + ' · ' + (val(r,'modal') || 'sin modalidad'), modsTop = topDe(anal.map(modK)).slice(0, 6);
   const hasta = base.filter(r => !r.fcarga || r.fcarga <= S[1]), V = ventanasPrevencion(hasta), N = LAST_N, M = movimientoDelito(hasta), R = +($('#aRadio')?.value ?? 300);
-  const zonas = N ? zonasNarco(LAST_A.geo.filter(x => val(x.r,'delito') === 'NARCOMENUDEO'), R).filter(z => z.n >= 4) : [];
-  const viol = N ? N.grupos.filter(g => g.alerta).sort((a, b) => b.heridos - a.heridos || b.violentos.length - a.violentos.length).slice(0, 5) : [];
-  const reinc = (LAST_C.reinc || []).slice(0, 5), pats = (LAST_P || []).slice(0, 5), series = (LAST_A?.series || []).filter(s => SERIES_EST[s.key] === 'Confirmada').slice(0, 5);
-  const LS = catDe('LESIONES','') === 'aparte' ? lesionesDe(fp, fc) : [], escal = LS.length ? analisisLesiones(LS).domicilios.filter(z => z.escalada).slice(0, 5) : [];
+  // todo lo del informe se calcula con lo cargado hasta la fecha de corte del período (no entra lo de semanas posteriores)
+  const alCorte = r => !r.fcarga || r.fcarga <= S[1];
+  const geoH = LAST_A ? LAST_A.geo.filter(x => alCorte(x.r)) : [], NH = LAST_A ? entornoNarco(geoH, R / 1000) : null, CH = LAST_A ? analisisCapas(Object.assign({}, LAST_A, { geo: geoH }), NH, R) : {};
+  const zonas = NH ? zonasNarco(geoH.filter(x => val(x.r,'delito') === 'NARCOMENUDEO'), R).filter(z => z.n >= 4) : [];
+  const viol = NH ? NH.grupos.filter(g => g.alerta).sort((a, b) => b.heridos - a.heridos || b.violentos.length - a.violentos.length).slice(0, 5) : [];
+  const reinc = (CH.reinc || []).slice(0, 5), pats = patronesRecurrentes(hasta).lista.slice(0, 5), series = (LAST_A?.series || []).filter(s => SERIES_EST[s.key] === 'Confirmada' && (!s.hasta || s.hasta <= S[1])).slice(0, 5);
+  const LS = catDe('LESIONES','') === 'aparte' ? lesionesDe(fp, fc).filter(alCorte) : [], escal = LS.length ? analisisLesiones(LS).domicilios.filter(z => z.escalada && (fechaFinal(z.g.at(-1)) || '') >= S[0]).slice(0, 5) : [];
   const O = origenAprehendidos(hasta), ACC = resultadoAcciones(hasta).filter(x => x.cambio != null);
   const marc = [], pon = o => (marc.push(o), marc.length - 1);
   const iV = (V?.lista || []).map(v => pon({ ll: v.ll, c: '#1D4A73', t: `Ventana ${v.i + 1}: ${v.g}, ${FR_TXT[v.fr]} · ${capW(v.calle)}, ${nomLoc(v.loc)}`, r: 250, k: 'v', n: v.i + 1 }));
@@ -2887,10 +2890,10 @@ function generarParte(tipo, opt){
 ${pendS.length ? `<div class="hint" style="margin:0 0 8px"><b>Señal preliminar:</b> además hay ${plural(pendS.length, 'hecho', 'hechos')} de este período sin revisar (${dels.map(d => `${pendS.filter(r => val(r,'delito') === d).length} ${nomDel(d).toLowerCase()}`).join(', ')}, según lo que sugiere NEXO). No están en los números.</div>` : ''}
 ${incompleto ? `<div class="aviso"><b>Datos provisorios.</b> ${sinCmp ? `Las operadoras todavía no terminaron de cargar${P && pctRevP < 90 && pctRev >= 90 ? ' el período de comparación' : ''}: los números son parciales y la comparación no se muestra para no dar una baja que no existe.` : 'Parte de los hechos todavía tiene los datos que sugiere NEXO, sin revisar: los números pueden cambiar.'} Conviene generar el informe cuando la carga esté completa.</div>` : ''}
 <h2>${nA.unidad} en números</h2><div class="nums">
-<div class="num"><b>${anal.length}</b><span>${dels.length > 2 ? 'robos, hurtos y motos' : 'robos y hurtos'}${P && !sinCmp ? `<br><span style="color:${colorC(anal.length, antes.length)}">${cambio(anal.length, antes.length)} vs. ${esc(nB?.corto || '')}</span>` : ''}</span></div>
+<div class="num"><b>${anal.length}</b><span>${dels.length > 2 ? 'robos, hurtos y motos' : 'robos y hurtos'}${P && !sinCmp ? `<br><span style="color:${colorC(anal.length, antes.length)}">${cambio(anal.length, antes.length)} por día</span>` : ''}</span></div>
 ${dels.map(d => { const u = cnt(anal, r => val(r,'delito') === d), a = cnt(antes, r => val(r,'delito') === d); return `<div class="num"><b>${u}</b><span>${nomDel(d).toLowerCase()}${P ? `<br><span style="color:${colorC(u, a)}">${cambio(u, a) || '—'}</span>` : ''}</span></div>`; }).join('')}
 <div class="num"><b>${cnt(anal, conAprh)}</b><span>con aprehendidos</span></div></div>
-${P ? `<h2>Comparación: ${esc(nB.corto)} contra ${esc(nA.corto)}</h2><table class="cmp"><tr><th></th><th>${fCorto(P[0], P[1])}</th><th>${fCorto(S[0], S[1])}</th><th>Cambio</th></tr>
+${P ? `<h2>Comparación: ${esc(nB.corto)} contra ${esc(nA.corto)}</h2><table class="cmp"><tr><th></th><th>${fCorto(P[0], P[1])}</th><th>${fCorto(S[0], S[1])}</th><th>Cambio por día</th></tr>
   ${dels.map(d => filaC(nomDel(d), r => val(r,'delito') === d)).join('')}${filaC('Total', () => true, true)}
   ${partidosS.length > 1 && !corto ? `<tr><td colspan="4" class="sep">Por partido</td></tr>${partidosS.map(p => filaC(nomLoc(p), r => normP(r.partido) === p)).join('')}` : ''}
   <tr><td colspan="4" class="sep">Modalidades más frecuentes</td></tr>${modsTop.slice(0, corto ? 3 : 6).map(([k]) => filaC(k, r => modK(r) === k)).join('')}</table>
